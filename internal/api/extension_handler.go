@@ -537,7 +537,7 @@ func (h *ExtensionHandler) VerifyPassword(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	// Resolve email: request â†’ session â†’ database lookup
+	// Resolve email: request → session → database lookup
 	email := body.Email
 	if email == "" {
 		email = sess.Email
@@ -699,7 +699,7 @@ func extractDomainFromURI(uri string) string {
 	return u
 }
 
-// â”€â”€ Extension Passkey endpoints â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Extension Passkey endpoints ──────────────────────────────────────────────
 
 // ExtListPasskeys handles GET /extension/passkeys?rp_id=...
 func (h *ExtensionHandler) ExtListPasskeys(w http.ResponseWriter, r *http.Request) {

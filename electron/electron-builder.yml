@@ -1,6 +1,6 @@
 appId: com.quantum.passwordmanager
 productName: NeoPass
-copyright: Copyright Â© 2026
+copyright: Copyright © 2026
 
 directories:
   output: release

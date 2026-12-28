@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 jobs:
-  # â”€â”€ Go Backend â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  # ── Go Backend ──────────────────────────────────────────────
   go-lint:
     name: Go Lint
     runs-on: ubuntu-latest
@@ -87,7 +87,7 @@ jobs:
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
 
-  # â”€â”€ Docker â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  # ── Docker ──────────────────────────────────────────────────
   docker:
     name: Docker Build
     runs-on: ubuntu-latest
@@ -103,7 +103,7 @@ jobs:
           curl -sf http://localhost:8443/health | grep -q ok
           docker stop test-server
 
-  # â”€â”€ Electron Desktop App â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  # ── Electron Desktop App ────────────────────────────────────
   electron-lint:
     name: Electron Lint
     runs-on: ubuntu-latest
@@ -153,7 +153,7 @@ jobs:
       - run: npm ci
       - run: npm run build
 
-  # â”€â”€ Browser Extension â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  # ── Browser Extension ───────────────────────────────────────
   extension-lint:
     name: Extension Lint
     runs-on: ubuntu-latest

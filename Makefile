@@ -1,4 +1,4 @@
-﻿.PHONY: build-server build-nativehost build-electron build-extension-chrome build-extension-firefox build-extension-edge build-all test docker migrate lint clean
+.PHONY: build-server build-nativehost build-electron build-extension-chrome build-extension-firefox build-extension-edge build-all test docker migrate lint clean
 
 # Go binaries
 build-server:
