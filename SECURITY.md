@@ -6,13 +6,13 @@ NeoPass is designed to protect user credentials against both current and future 
 
 ### Trust Boundaries
 
-1. **Client ↔ Server**: All communication over TLS 1.3 (with X25519Kyber768 hybrid PQ key exchange on Go 1.23+). The server never sees plaintext vault data — all encryption/decryption happens client-side.
+1. **Client ↔ Server**: All communication over TLS 1.3 (with X25519Kyber768 hybrid PQ key exchange on Go 1.23+). Vault entries are encrypted before they are stored; see [Master Key Exposure](#master-key-exposure) for when the server handles the key.
 2. **Browser Extension ↔ Native Host**: Communication via native messaging (stdin/stdout) on localhost only, authenticated with a shared secret.
 3. **Electron ↔ Go Sidecar**: HTTP on localhost with random high port, protected by extension secret.
 
 ### Assets Protected
 
-- **Master Password**: Never transmitted or stored. Argon2id derives two keys: a master key (for vault encryption) and an auth hash (for server authentication). The server stores a bcrypt hash of the auth hash (double-hash).
+- **Master Password**: Never transmitted or stored. PBKDF2-HMAC-SHA512 derives two keys: a master key (for vault encryption) and an auth hash (for server authentication). The server stores a bcrypt hash of the auth hash (double-hash).
 - **Vault Entries**: AES-256-GCM encrypted with the master key. The server stores only encrypted blobs and nonces.
 - **Private Keys**: X-Wing (ML-KEM-768 + X25519) keypairs for key exchange; ML-DSA-65 for JWT signing. Private keys are encrypted with the master key before storage.
 - **TOTP Secrets**: Encrypted with the user's master key before storage.
@@ -21,10 +21,10 @@ NeoPass is designed to protect user credentials against both current and future 
 
 | Threat | Mitigation |
 |--------|------------|
-| Server compromise | Zero-knowledge architecture — server has no access to plaintext |
+| Server compromise | Database holds only encrypted entries; no master key is stored in plaintext (see [Master Key Exposure](#master-key-exposure)) |
 | Quantum key recovery | X-Wing KEM (ML-KEM-768 + X25519 hybrid) for all key exchanges |
 | Quantum signature forgery | ML-DSA-65 for JWT signing |
-| Brute-force login | Argon2id (64 MB, 3 iterations) + bcrypt on server + rate limiting (5/min) |
+| Brute-force login | PBKDF2-HMAC-SHA512 (100,000 iterations) + bcrypt on server + rate limiting (5/min) |
 | Session hijacking | Short-lived JWTs, refresh token rotation, TLS 1.3 only |
 | XSS in Electron | Context isolation, sandbox, CSP, no `nodeIntegration` |
 | Extension injection | Shadow DOM isolation, `escapeHtml` for all user data, no raw `innerHTML` |
@@ -37,10 +37,19 @@ NeoPass is designed to protect user credentials against both current and future 
 ### Key Derivation
 
 ```
-Master Password + Salt → Argon2id(64 MB, 3 iter, 4 parallel) → 64 bytes
-  ├── bytes [0:32]  → Master Key (vault encryption, never leaves client)
+Master Password + SHA-256(email) → PBKDF2-HMAC-SHA512(100,000 iter) → 64 bytes
+  ├── bytes [0:32]  → Master Key (vault encryption)
   └── bytes [32:64] → Auth Hash → bcrypt on server → stored
 ```
+
+### Master Key Exposure
+
+The server process receives the master key in these cases:
+
+- **Desktop login**: the app passes it to the server it is connected to, so the browser extension can fetch credentials. In standalone mode that is the bundled server on `127.0.0.1`; with a remote server configured, it is that server.
+- **Password change and organization actions**: the server re-encrypts entries or opens escrow with the key sent in the request.
+
+Run a remote server only on a machine you trust, and only over TLS.
 
 ### Vault Encryption
 

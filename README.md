@@ -1,6 +1,32 @@
-# NeoPass — Quantum-Safe Password Manager
+# NeoPass
 
-A post-quantum password manager featuring end-to-end encryption with hybrid classical/post-quantum cryptography, multi-device sync, browser extension autofill, and organization-level administration with escrow recovery.
+A self-hostable password manager built around post-quantum cryptography. A Go server stores vault entries encrypted with AES-256-GCM, an Electron desktop app creates and unlocks them, and a browser extension fills them in through a native messaging host.
+
+- **Post-quantum key exchange and signatures**: X-Wing (X25519 + ML-KEM-768) for sharing and account recovery, ML-DSA-65 for session tokens, via Cloudflare's CIRCL library
+- **Two ways to run**: standalone on local SQLite with the server bundled in the desktop app, or against a shared PostgreSQL server with multi-device sync
+- **Vault**: logins, notes, cards, identities, SSH keys, passkeys, TOTP codes, password health and breach checks, imports from other password managers
+- **Sharing**: expiring encrypted links, shared collections, emergency access for trusted contacts
+- **Organizations**: escrow-based recovery, roles, groups, audit log, SSO, SCIM provisioning and webhooks
+
+**Contents**: [Architecture](#architecture-overview) · [Run it](#getting-started) · [Cryptography](#cryptography) · [API](#api-endpoints) · [Tests](#testing) · [Threat model](SECURITY.md)
+
+### Try it
+
+With Docker, Go 1.25+ and Node.js 20+ installed:
+
+```bash
+# API server and PostgreSQL on http://localhost:8444
+docker volume create password-manager-pgdata
+docker compose up --build -d
+
+# Desktop app, connected to that server
+cd electron
+npm ci
+npm run build
+npm start
+```
+
+To run without Docker, see [Getting Started](#getting-started). Installers are on the [releases page](https://github.com/proneo14/neopass/releases).
 
 ## Architecture Overview
 
@@ -34,24 +60,23 @@ A post-quantum password manager featuring end-to-end encryption with hybrid clas
 | Digital Signatures | **ML-DSA-65** (FIPS 204) | `github.com/cloudflare/circl/sign/mldsa/mldsa65` |
 | JWT Signing | **ML-DSA-65** (custom `jwt.SigningMethod`) | Custom adapter over circl |
 | Symmetric Encryption | **AES-256-GCM** | Go stdlib `crypto/aes` + `crypto/cipher` |
-| Key Derivation | **Argon2id** | `golang.org/x/crypto/argon2` |
+| Key Derivation | **PBKDF2-HMAC-SHA512** (desktop client) | Node.js `crypto` |
 | Key Stretching (KDF) | **SHAKE-256** (domain-separated) | `golang.org/x/crypto/sha3` |
 | Password Verification | **bcrypt** (server-side double hash) | `golang.org/x/crypto/bcrypt` |
 
-### Key Derivation (Argon2id)
-
-Parameters (OWASP recommended):
+### Key Derivation
 
 | Parameter | Value |
 |-----------|-------|
-| Memory | 64 MB (`64 * 1024` KiB) |
-| Iterations | 3 |
-| Parallelism | 4 |
+| Algorithm | PBKDF2-HMAC-SHA512 |
+| Iterations | 100,000 |
 | Output Length | 64 bytes (32-byte master key + 32-byte auth hash) |
-| Salt Size | 16 bytes (random) |
+| Salt | SHA-256 of the account email |
+
+An Argon2id implementation (64 MB, 3 iterations, parallelism 4) exists and is tested in `internal/crypto/kdf.go`, but the client does not use it yet.
 
 The master password is derived into two halves:
-- **First 32 bytes** → Master Key (vault encryption, never leaves the client)
+- **First 32 bytes** → Master Key (vault encryption; see [who sees the master key](SECURITY.md#master-key-exposure))
 - **Last 32 bytes** → Auth Hash (sent to server, bcrypt-hashed server-side for storage)
 
 ### Hybrid KEM (X-Wing)
@@ -381,7 +406,7 @@ Localhost-only, protected by shared secret (not under `/api/v1`):
 Users will **not** lose access when switching devices. The master key is **never stored permanently** — it is **re-derived** from the master password every time you log in:
 
 ```
-Master Password → Argon2id KDF → 64 bytes
+Master Password → PBKDF2 → 64 bytes
     ├─ First 32 bytes = Master Key (encrypts/decrypts vault)
     └─ Last 32 bytes = Auth Hash (sent to server for login)
 ```
@@ -408,8 +433,8 @@ When you biometric-unlock, the OS verifies your fingerprint/face → Electron de
 | Field | Contents |
 |-------|----------|
 | `email` | Login identifier |
-| `auth_hash` | **bcrypt hash** of the Argon2id auth hash (double-hashed — server never sees the master key half) |
-| `salt` | Random 16-byte Argon2id salt |
+| `auth_hash` | **bcrypt hash** of the derived auth hash (double-hashed) |
+| `salt` | Key derivation salt (SHA-256 of the email) |
 | `encrypted_data` + `nonce` | Vault entries encrypted with the user's master key (AES-256-GCM) |
 | `public_key` | X-Wing public key (for KEM-based sharing and escrow) |
 | `encrypted_private_key` | X-Wing private key encrypted with the master key |
@@ -419,7 +444,7 @@ The database does **not** store biometrics, device passwords, or fingerprint dat
 ## Two-Factor Authentication
 
 ### TOTP
-- **Issuer**: `QuantumPasswordManager`
+- **Issuer**: `NeoPass`
 - **Library**: `github.com/pquerna/otp`
 - **Storage**: TOTP secret encrypted with user's master key (AES-256-GCM)
 - **Recovery**: 8 recovery codes (8 chars each), bcrypt-hashed server-side
@@ -528,7 +553,8 @@ Wire format uses hex-encoded encrypted data and nonces. Soft-deleted entries are
 ### Quick Start (Docker)
 
 ```bash
-# Start PostgreSQL + API server
+# Create the data volume (first run only), then start PostgreSQL + API server
+docker volume create password-manager-pgdata
 docker compose up --build
 
 # Server available at http://localhost:8444
@@ -752,8 +778,9 @@ docker compose logs -f server
 # Stop
 docker compose down
 
-# Reset database
-docker compose down -v
+# Reset database (the volume is external, so remove it by name)
+docker compose down
+docker volume rm password-manager-pgdata
 ```
 
 ## Makefile
@@ -912,7 +939,6 @@ npm run package:edge    # Edge only
 │       ├── jest.config.js
 │       ├── autofill.test.ts
 │       └── native-messaging.test.ts
-├── bin/                         # Pre-built native host binaries
 ├── scripts/                     # Native host installers (bash + PowerShell)
 ├── Dockerfile                   # Multi-stage Go build
 ├── docker-compose.yml           # PostgreSQL + server

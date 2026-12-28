@@ -8,17 +8,17 @@
 - **X-Wing** hybrid KEM (X25519 + ML-KEM-768) for key encapsulation — post-quantum resistant key exchange
 - **ML-DSA-65** (CRYSTALS-Dilithium) for digital signatures — used for JWT signing/verification
 - **AES-256-GCM** for vault entry encryption with 12-byte random nonces
-- **Argon2id** key derivation (64 MB memory, 3 iterations, 4 parallelism) — produces 32-byte master key + 32-byte auth hash from password + salt
+- **PBKDF2-HMAC-SHA512** key derivation (100,000 iterations) — produces 32-byte master key + 32-byte auth hash; Argon2id is implemented in Go but not used by the client yet
 - **bcrypt** server-side hashing of client-derived auth hash (double-hash: password never transmitted)
 - **SHAKE-256** domain-separated session key derivation from KEM shared secrets (e.g., `"escrow-encryption"`, `"emergency-access"`, `"shared-2fa"`)
-- Zero-knowledge architecture — server never decrypts vault data
+- Vault entries are encrypted before storage — the database holds only ciphertext
 - `ZeroBytes()` deferred on all decrypted buffers to prevent memory residue
 - Cloudflare `circl` library for post-quantum primitives
 
 ---
 
 ## Authentication ✅
-- Email/password registration with client-side Argon2id key derivation
+- Email/password registration with client-side PBKDF2 key derivation
 - Login returns JWT (ML-DSA-65 signed) or 2FA challenge if enabled
 - Access tokens: 15-minute duration, refresh tokens: 7-day duration with rotation
 - Token revocation via `tokens_revoked_at` timestamp — invalidates all tokens issued before that time
@@ -179,7 +179,7 @@
 - **Biometric unlock**: Windows Hello / macOS Keychain — encrypted master key stored in OS keychain
 - **Auto-lock**: Clears master key from memory after 15 minutes of inactivity
 - **Clipboard**: Auto-clears after 30 seconds with OS-level exclusion flags (Windows `ExcludeClipboardContentFromMonitorProcessing`, macOS `org.nspasteboard.ConcealedType`)
-- Client-side Argon2id (WASM) — all vault decryption happens in renderer
+- Client-side key derivation in the main process
 - Routes: `/login`, `/vault`, `/settings`, `/browser` (extension integration)
 - QR code generation for 2FA setup and passkey registration
 - Auto-update mechanism via `electron-updater`
@@ -192,7 +192,7 @@
 - **Content script**: Detects login forms, injects NeoPass autofill button via Shadow DOM (prevents page JS access)
 - **Popup UI**: React-based quick search, credential list, copy-to-clipboard with 30-second auto-clear
 - **Background service worker**: Routes messages between content script, popup, and native host
-- **Native messaging**: Stdio-based protocol (4-byte length-prefixed JSON, 1 MB max) via `com.neopass.nativehost`
+- **Native messaging**: Stdio-based protocol (4-byte length-prefixed JSON, 1 MB max) via `com.quantum.passwordmanager`
 - Actions: `checkStatus`, `searchCredentials`, `saveCredential`, `updateCredential`, `secureCopy`, `verifyPassword`, passkey operations
 - `escapeHtml` on all user data — no raw `innerHTML`
 - Strict domain matching for credential autofill
