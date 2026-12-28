@@ -397,7 +397,7 @@ Localhost-only, protected by shared secret (not under `/api/v1`):
 - `016_roles_groups_siem.sql` — Custom roles, groups, group members, collection groups, webhooks, and webhook deliveries
 
 **SQLite** (`migrations/sqlite/`):
-- `001_initial.sql` — Combined schema (all tables in one migration, SQLite-compatible syntax)
+- `001_initial.sql` to `009_passkey_tables.sql`, embedded in the server binary by `migrations/embed.go` so the desktop app does not need the folder
 
 ## Device Switching & Biometric Unlock
 
@@ -911,7 +911,7 @@ npm run package:edge    # Edge only
 │   ├── sync/                    # Multi-device sync with conflict resolution
 │   └── vault/                   # Vault CRUD service
 ├── testing/                     # Centralized test suite (Go, Electron, Extension)
-├── migrations/                  # SQL migration files (001-016, PostgreSQL + SQLite)
+├── migrations/                  # SQL migration files (PostgreSQL, plus sqlite/)
 ├── electron/                    # Desktop app (Electron + React + Vite)
 │   └── src/
 │       ├── main/                # Electron main process, biometric, preload

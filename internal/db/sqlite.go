@@ -12,6 +12,8 @@ import (
 
 	"github.com/rs/zerolog/log"
 
+	"github.com/password-manager/password-manager/migrations"
+
 	_ "modernc.org/sqlite"
 )
 
@@ -79,7 +81,7 @@ func (s *SQLiteDB) RunMigrations(ctx context.Context, migrationsDir string) erro
 		content func() ([]byte, error)
 	}
 
-	var migrations []migrationFile
+	var files []migrationFile
 
 	// Try filesystem first, fall back to embedded migrations
 	entries, fsErr := os.ReadDir(migrationsDir)
@@ -90,7 +92,7 @@ func (s *SQLiteDB) RunMigrations(ctx context.Context, migrationsDir string) erro
 			}
 			name := entry.Name()
 			dir := migrationsDir
-			migrations = append(migrations, migrationFile{
+			files = append(files, migrationFile{
 				name: name,
 				content: func() ([]byte, error) {
 					return os.ReadFile(filepath.Join(dir, name)) // #nosec G304 -- migrationsDir from server config
@@ -100,7 +102,7 @@ func (s *SQLiteDB) RunMigrations(ctx context.Context, migrationsDir string) erro
 	} else {
 		// Filesystem migrations not available — use embedded
 		log.Info().Str("dir", migrationsDir).Msg("filesystem migrations not found, using embedded migrations")
-		embeddedEntries, err := fs.ReadDir(EmbeddedSQLiteMigrations, "sqlite_migrations")
+		embeddedEntries, err := fs.ReadDir(migrations.SQLite, "sqlite")
 		if err != nil {
 			return fmt.Errorf("read embedded sqlite migrations: %w", err)
 		}
@@ -109,18 +111,18 @@ func (s *SQLiteDB) RunMigrations(ctx context.Context, migrationsDir string) erro
 				continue
 			}
 			name := entry.Name()
-			migrations = append(migrations, migrationFile{
+			files = append(files, migrationFile{
 				name: name,
 				content: func() ([]byte, error) {
-					return fs.ReadFile(EmbeddedSQLiteMigrations, "sqlite_migrations/"+name)
+					return fs.ReadFile(migrations.SQLite, "sqlite/"+name)
 				},
 			})
 		}
 	}
 
 	// Sort by filename to ensure ordering
-	sort.Slice(migrations, func(i, j int) bool {
-		return migrations[i].name < migrations[j].name
+	sort.Slice(files, func(i, j int) bool {
+		return files[i].name < files[j].name
 	})
 
 	// Ensure schema_migrations table exists
@@ -131,7 +133,7 @@ func (s *SQLiteDB) RunMigrations(ctx context.Context, migrationsDir string) erro
 		return fmt.Errorf("create schema_migrations: %w", err)
 	}
 
-	for _, mf := range migrations {
+	for _, mf := range files {
 		// Check if already applied
 		var exists int
 		if err := s.DB.QueryRowContext(ctx,
@@ -161,6 +163,79 @@ func (s *SQLiteDB) RunMigrations(ctx context.Context, migrationsDir string) erro
 			return fmt.Errorf("record migration %s: %w", mf.name, err)
 		}
 		log.Info().Str("migration", mf.name).Msg("applied sqlite migration")
+	}
+	return s.repairSchema(ctx)
+}
+
+const (
+	oldEntryTypes = "('login', 'secure_note', 'credit_card', 'identity')"
+	newEntryTypes = "('login', 'secure_note', 'credit_card', 'identity', 'ssh_key')"
+)
+
+// repairSchema makes two changes that SQLite has no conditional SQL for. Both are no-ops once done.
+func (s *SQLiteDB) repairSchema(ctx context.Context) error {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin schema repair: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	// The desktop app's 001_initial.sql lacked this column before v1.0.9.
+	var hasLabel int
+	if err := tx.QueryRowContext(ctx,
+		"SELECT COUNT(*) FROM pragma_table_info('shared_2fa') WHERE name = 'label'",
+	).Scan(&hasLabel); err != nil {
+		return fmt.Errorf("inspect shared_2fa: %w", err)
+	}
+	if hasLabel == 0 {
+		if _, err := tx.ExecContext(ctx, "ALTER TABLE shared_2fa ADD COLUMN label TEXT NOT NULL DEFAULT ''"); err != nil {
+			return fmt.Errorf("add shared_2fa.label: %w", err)
+		}
+	}
+
+	var oldCheck int
+	if err := tx.QueryRowContext(ctx,
+		"SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'vault_entries' AND instr(sql, ?) > 0", oldEntryTypes,
+	).Scan(&oldCheck); err != nil {
+		return fmt.Errorf("inspect vault_entries: %w", err)
+	}
+	if oldCheck > 0 {
+		if err := allowSSHKeyEntries(ctx, tx); err != nil {
+			return fmt.Errorf("allow ssh_key entries: %w", err)
+		}
+	}
+	return tx.Commit()
+}
+
+// allowSSHKeyEntries widens the entry_type CHECK by editing the stored schema, the method SQLite documents
+// for constraint changes that leave existing rows valid (https://www.sqlite.org/lang_altertable.html).
+// Rebuilding the table instead would risk cascading deletes in the tables that reference it.
+func allowSSHKeyEntries(ctx context.Context, tx *sql.Tx) error {
+	var version int
+	if err := tx.QueryRowContext(ctx, "PRAGMA schema_version").Scan(&version); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, "PRAGMA writable_schema=ON"); err != nil {
+		return err
+	}
+	// This setting belongs to the connection, so a rollback would not undo it.
+	defer func() { _, _ = tx.ExecContext(ctx, "PRAGMA writable_schema=OFF") }()
+	if _, err := tx.ExecContext(ctx,
+		"UPDATE sqlite_master SET sql = replace(sql, ?, ?) WHERE type = 'table' AND name = 'vault_entries'",
+		oldEntryTypes, newEntryTypes,
+	); err != nil {
+		return err
+	}
+	// Makes every connection reload the schema.
+	if _, err := tx.ExecContext(ctx, fmt.Sprintf("PRAGMA schema_version=%d", version+1)); err != nil {
+		return err
+	}
+	var result string
+	if err := tx.QueryRowContext(ctx, "PRAGMA integrity_check").Scan(&result); err != nil {
+		return err
+	}
+	if result != "ok" {
+		return fmt.Errorf("integrity check: %s", result)
 	}
 	return nil
 }
