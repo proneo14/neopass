@@ -28,7 +28,7 @@ var (
 const (
 	recoveryCodeCount  = 8
 	recoveryCodeLength = 8
-	totpIssuer         = "QuantumPasswordManager"
+	totpIssuer         = "NeoPass"
 )
 
 // TOTPSetupResponse is returned when setting up 2FA.

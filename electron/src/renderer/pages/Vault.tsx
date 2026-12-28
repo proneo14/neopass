@@ -337,8 +337,8 @@ export function Vault() {
   // Listen for global Ctrl+N event from Layout
   useEffect(() => {
     const handler = () => setShowAddDropdown(true);
-    window.addEventListener('lgi-new-entry', handler);
-    return () => window.removeEventListener('lgi-new-entry', handler);
+    window.addEventListener('neopass-new-entry', handler);
+    return () => window.removeEventListener('neopass-new-entry', handler);
   }, []);
 
   const filterTitle = selectedCollectionId ? 'Collection' : activeFilter === 'favorites' ? 'Favorites' : activeFilter === 'archived' ? 'Archive' : activeFilter === 'trash' ? 'Trash' : 'Vault';

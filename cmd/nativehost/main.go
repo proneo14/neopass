@@ -696,9 +696,12 @@ func findDesktopApp() string {
 		// Check common install locations
 		candidates := []string{
 			filepath.Join(os.Getenv("LOCALAPPDATA"), "Programs", "NeoPass", "NeoPass.exe"),
-			filepath.Join(os.Getenv("LOCALAPPDATA"), "neopass", "NeoPass.exe"),
 			filepath.Join(os.Getenv("PROGRAMFILES"), "NeoPass", "NeoPass.exe"),
-			filepath.Join(os.Getenv("PROGRAMFILES"), "NeoPass", "NeoPass.exe"),
+			// Installs from before the rename; an upgrade keeps the old folder.
+			filepath.Join(os.Getenv("LOCALAPPDATA"), "Programs", "LGI Pass", "NeoPass.exe"),
+			filepath.Join(os.Getenv("LOCALAPPDATA"), "Programs", "LGI Pass", "LGI Pass.exe"),
+			filepath.Join(os.Getenv("PROGRAMFILES"), "LGI Pass", "NeoPass.exe"),
+			filepath.Join(os.Getenv("PROGRAMFILES"), "LGI Pass", "LGI Pass.exe"),
 		}
 		for _, p := range candidates {
 			if _, err := os.Stat(p); err == nil { // #nosec G703 -- candidates are hardcoded known install paths
@@ -708,7 +711,7 @@ func findDesktopApp() string {
 	case "darwin":
 		candidates := []string{
 			"/Applications/NeoPass.app/Contents/MacOS/NeoPass",
-			"/Applications/NeoPass.app/Contents/MacOS/NeoPass",
+			"/Applications/LGI Pass.app/Contents/MacOS/LGI Pass",
 		}
 		for _, p := range candidates {
 			if _, err := os.Stat(p); err == nil {
@@ -720,8 +723,8 @@ func findDesktopApp() string {
 		candidates := []string{
 			"/usr/bin/neopass",
 			"/opt/NeoPass/neopass",
-			"/usr/bin/neopass",
-			"/opt/NeoPass/neopass",
+			"/usr/bin/lgi-pass",
+			"/opt/LGI Pass/lgi-pass",
 		}
 		for _, p := range candidates {
 			if _, err := os.Stat(p); err == nil {

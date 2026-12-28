@@ -84,7 +84,7 @@ $FirefoxManifest = @{
     description = $DisplayName
     path = $InstalledBinary
     type = "stdio"
-    allowed_extensions = @("neopass@lancastergroup.com")
+    allowed_extensions = @("neopass@neopass.com")
 } | ConvertTo-Json -Depth 3
 
 $FirefoxManifestPath = Join-Path $InstallDir "$AppName.firefox.json"
@@ -119,5 +119,5 @@ Write-Host ""
 Write-Host "Native messaging host installed successfully." -ForegroundColor Green
 Write-Host "Chrome Extension ID: $(if ($ChromeExtensionID) { $ChromeExtensionID } else { '(any)' })" -ForegroundColor Cyan
 Write-Host "Edge Extension ID:   $(if ($EdgeExtensionID) { $EdgeExtensionID } else { '(any)' })" -ForegroundColor Cyan
-Write-Host "Firefox Extension ID: neopass@lancastergroup.com" -ForegroundColor Cyan
+Write-Host "Firefox Extension ID: neopass@neopass.com" -ForegroundColor Cyan
 Write-Host "Restart your browsers for changes to take effect."

@@ -132,7 +132,7 @@ func (h *SIEMHandler) exportCEF(w http.ResponseWriter, entries []db.AuditEntry) 
 		if e.TargetID != nil {
 			targetID = *e.TargetID
 		}
-		line := fmt.Sprintf("CEF:0|NeoPass||1.0|%s|%s|%d|src=%s dst=%s rt=%s\n",
+		line := fmt.Sprintf("CEF:0|NeoPass|NeoPass|1.0|%s|%s|%d|src=%s dst=%s rt=%s\n",
 			e.Action, e.Action, severity, actorID, targetID,
 			e.CreatedAt.Format(time.RFC3339))
 		_, _ = w.Write([]byte(line))

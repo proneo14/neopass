@@ -6,7 +6,7 @@
     "name": "NeoPass",
     "email": "dev@neopass.com"
   },
-  "homepage": "https://github.com/proneo14/password-manager",
+  "homepage": "https://github.com/proneo14/neopass",
   "main": "dist/main/index.js",
   "scripts": {
     "dev": "concurrently \"npm run dev:renderer\" \"npm run dev:electron\"",

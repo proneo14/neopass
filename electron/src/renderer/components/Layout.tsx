@@ -117,7 +117,7 @@ export function Layout() {
       action: () => {
         navigate('/vault');
         // Dispatch a custom event that the Vault page listens for
-        setTimeout(() => window.dispatchEvent(new CustomEvent('lgi-new-entry')), 100);
+        setTimeout(() => window.dispatchEvent(new CustomEvent('neopass-new-entry')), 100);
       },
     },
     {

@@ -17,6 +17,13 @@ import {
   cancelBiometric,
 } from './biometric';
 
+// The package was named "quantum-password-manager" before v1.0.7. Keep using that profile when it is the
+// only one, so settings and the key protecting biometric unlock are still found.
+const legacyUserData = path.join(app.getPath('appData'), 'quantum-password-manager');
+if (!fs.existsSync(path.join(app.getPath('userData'), 'Local Storage')) && fs.existsSync(legacyUserData)) {
+  app.setPath('userData', legacyUserData);
+}
+
 let mainWindow: BrowserWindow | null = null;
 let sidecarProcess: ChildProcess | null = null;
 let sidecarPort: number | null = null;
@@ -3320,7 +3327,7 @@ app.whenReady().then(async () => {
   // Certificate verification for API server connections in production
   if (!isDev && backendUrl && backendUrl.startsWith('https://')) {
     // Read pinned certificate fingerprint from environment or config
-    const pinnedFingerprint = process.env.LGI_CERT_FINGERPRINT || '';
+    const pinnedFingerprint = process.env.NEOPASS_CERT_FINGERPRINT || process.env.LGI_CERT_FINGERPRINT || '';
 
     session.defaultSession.setCertificateVerifyProc((request, callback) => {
       // If no pin is configured, accept OS-level verification
