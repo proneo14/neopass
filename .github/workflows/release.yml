@@ -89,10 +89,6 @@ jobs:
       - name: Install Electron deps
         working-directory: electron
         run: npm ci
-      - name: Install Linux packaging deps
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y rpm
       - name: Stamp version
         working-directory: electron
         run: npm pkg set version=${{ needs.version.outputs.version }}
@@ -169,6 +165,10 @@ jobs:
       - name: Install Electron deps
         working-directory: electron
         run: npm ci
+      - name: Install Linux packaging deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y rpm
       - name: Stamp version
         working-directory: electron
         run: npm pkg set version=${{ needs.version.outputs.version }}
