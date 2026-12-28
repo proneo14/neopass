@@ -3331,7 +3331,7 @@ app.whenReady().then(async () => {
   // Certificate verification for API server connections in production
   if (!isDev && backendUrl && backendUrl.startsWith('https://')) {
     // Read pinned certificate fingerprint from environment or config
-    const pinnedFingerprint = process.env.NEOPASS_CERT_FINGERPRINT || process.env.LGI_CERT_FINGERPRINT || '';
+    const pinnedFingerprint = process.env.NEOPASS_CERT_FINGERPRINT || '';
 
     session.defaultSession.setCertificateVerifyProc((request, callback) => {
       // If no pin is configured, accept OS-level verification
