@@ -46,7 +46,7 @@ Master Password + SHA-256(email) → PBKDF2-HMAC-SHA512(100,000 iter) → 64 byt
 
 The server process receives the master key in these cases:
 
-- **Desktop login**: the app passes it to the server it is connected to, so the browser extension can fetch credentials. In standalone mode that is the bundled server on `127.0.0.1`; with a remote server configured, it is that server.
+- **Desktop login**: the app passes it to a server on the same computer (`localhost`), so the browser extension can fetch credentials. It is not sent to a remote server at login, so autofill is not available in remote mode.
 - **Password change and organization actions**: the server re-encrypts entries or opens escrow with the key sent in the request.
 
 Run a remote server only on a machine you trust, and only over TLS.

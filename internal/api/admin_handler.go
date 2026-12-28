@@ -281,7 +281,7 @@ func (h *AdminHandler) ListMembers(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, members)
 }
 
-// AccessUserVault handles GET /api/v1/admin/orgs/{id}/vault/{uid}
+// AccessUserVault handles POST /api/v1/admin/orgs/{id}/vault/{uid}
 func (h *AdminHandler) AccessUserVault(w http.ResponseWriter, r *http.Request) {
 	claims := GetClaims(r.Context())
 	if claims == nil {
@@ -292,13 +292,19 @@ func (h *AdminHandler) AccessUserVault(w http.ResponseWriter, r *http.Request) {
 	orgID := chi.URLParam(r, "id")
 	targetUID := chi.URLParam(r, "uid")
 
-	masterKeyHex := r.URL.Query().Get("master_key")
-	if masterKeyHex == "" {
-		writeError(w, http.StatusBadRequest, "missing master_key query parameter")
+	var body struct {
+		MasterKey string `json:"master_key"` // in the body, not the URL, to keep it out of access logs
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	if body.MasterKey == "" {
+		writeError(w, http.StatusBadRequest, "missing master_key")
 		return
 	}
 
-	keyBytes, err := hex.DecodeString(masterKeyHex)
+	keyBytes, err := hex.DecodeString(body.MasterKey)
 	if err != nil || len(keyBytes) != 32 {
 		writeError(w, http.StatusBadRequest, "invalid master_key")
 		return

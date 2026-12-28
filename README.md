@@ -183,7 +183,7 @@ Supported entry types: `login`, `secure_note`, `credit_card`, `identity`, `ssh_k
 | `GET` | `/admin/orgs/{id}/members` | Yes | List org members (admin only) |
 | `DELETE` | `/admin/orgs/{id}/members/{uid}` | Yes | Remove member (admin only) |
 | `PUT` | `/admin/orgs/{id}/members/{uid}/role` | Yes | Set member's role (admin only) |
-| `GET` | `/admin/orgs/{id}/vault/{uid}` | Yes | Access user vault via escrow (admin only) |
+| `POST` | `/admin/orgs/{id}/vault/{uid}` | Yes | Access user vault via escrow (admin only) |
 | `POST` | `/admin/orgs/{id}/vault/{uid}/reset-password` | Yes | Reset user password via escrow (admin only) |
 | `GET` | `/admin/orgs/{id}/policy` | Yes | Get org security policy |
 | `PUT` | `/admin/orgs/{id}/policy` | Yes | Update org security policy |

@@ -217,7 +217,7 @@ func Router(authService *auth.Service, totpService *auth.TOTPService, smsService
 				r.Post("/accept", adminHandler.AcceptInvite)
 				r.Get("/members", adminHandler.ListMembers)
 				r.Delete("/members/{uid}", adminHandler.RemoveUser)
-				r.Get("/vault/{uid}", adminHandler.AccessUserVault)
+				r.Post("/vault/{uid}", adminHandler.AccessUserVault)
 				r.Post("/vault/{uid}/reset-password", adminHandler.ResetPassword)
 				r.Get("/policy", adminHandler.GetPolicy)
 				r.Put("/policy", adminHandler.SetPolicy)

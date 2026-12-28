@@ -16,6 +16,7 @@ import {
   promptBiometric,
   cancelBiometric,
 } from './biometric';
+import { isLoopbackUrl } from './loopback';
 
 // The package was named "quantum-password-manager" before v1.0.7. Keep using that profile when it is the
 // only one, so settings and the key protecting biometric unlock are still found.
@@ -235,7 +236,8 @@ function getAppDataDir(): string {
  */
 async function pushSessionToSidecar(token: string, masterKeyHex: string, userId: string, email?: string): Promise<void> {
   const api = getApiBase();
-  if (!api) return;
+  // The body holds the vault master key. The native host only talks to 127.0.0.1, so a remote server has no use for it.
+  if (!isLoopbackUrl(api)) return;
   try {
     await fetch(`${api}/extension/session`, {
       method: 'POST',
@@ -1140,8 +1142,10 @@ public class SecureClip {
     const api = getApiBase();
     if (!api) return { error: 'Backend not available' };
     try {
-      const res = await fetch(`${api}/api/v1/admin/orgs/${encodeURIComponent(orgId)}/vault/${encodeURIComponent(userId)}?master_key=${encodeURIComponent(masterKey)}`, {
-        headers: { Authorization: `Bearer ${token}` },
+      const res = await fetch(`${api}/api/v1/admin/orgs/${encodeURIComponent(orgId)}/vault/${encodeURIComponent(userId)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ master_key: masterKey }),
       });
       return await res.json();
     } catch { return { error: 'Failed to connect to backend' }; }
